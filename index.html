@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mat og helse – prøveforberedelse • 9. trinn Karlsrud skole</title>
+<style>
+:root{
+  --bg:#0c1020;--panel:#151a2b;--ink:#eef3fb;--muted:#9fb1d1;--line:#223059;
+  --good:#42d392;--bad:#ff6b6b;--accent:#2b8aee
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px system-ui,Segoe UI,Roboto,Arial}
+header{padding:10px 14px;background:#151a2b;border-bottom:1px solid var(--line);text-align:center}
+h1{margin:0;font-size:18px}
+.wrap{max-width:760px;margin:auto;padding:12px}
+.card{background:#0f1734;border:1px solid #2a3a68;border-radius:14px;padding:14px;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.center{text-align:center}
+button{appearance:none;border:1px solid var(--line);background:#1b274b;color:#fff;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer}
+button:active{transform:translateY(1px)}
+.btn-prim{background:#1b3b2e;border-color:#225a42}
+.btn-muted{background:#1a2240}
+.stat{display:inline-flex;align-items:center;gap:8px;background:#121d3a;border:1px solid var(--line);padding:6px 10px;border-radius:999px;margin:3px 4px}
+.stat b{font-weight:700}
+#progress{height:10px;background:#0e1631;border:1px solid #223059;border-radius:999px;overflow:hidden;margin-top:10px}
+#bar{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#48d3ff)}
+.qtext{font-size:18px;margin:10px 0 4px}
+.opt{display:block;width:100%;text-align:left;border-radius:12px;border:1px solid #2a3a68;background:#14204a;padding:12px 14px;margin:8px 0;font-size:16px}
+.opt .label{display:inline-block;width:28px;height:28px;border-radius:9px;background:#1f2a58;border:1px solid #2a3a68;text-align:center;line-height:26px;margin-right:10px}
+.opt.correct{background:rgba(66,211,146,.12);border-color:#2c7a58}
+.opt.wrong{background:rgba(255,107,107,.12);border-color:#7a3640}
+.opt:disabled{opacity:.85;cursor:not-allowed}
+.footer{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap}
+.small{font-size:13px;color:var(--muted)}
+/* Modal */
+#summary{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.sumcard{width:min(92vw,720px)}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #2a3a68;padding:8px 10px;text-align:left}
+th{background:#1a2240}
+#mistakes{max-height:280px;overflow:auto;margin-top:10px}
+@media (min-width:780px){.opts{columns:2;column-gap:14px}.opt{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mat og helse – prøveforberedelse • 9. trinn Karlsrud skole</h1>
+</header>
+
+<div class="wrap">
+  <div class="card" id="game">
+    <div class="row center" style="justify-content:center">
+      <span class="stat">Oppgave <b id="qnum">1</b>/<b id="qtotal">24</b></span>
+      <span class="stat">Poeng <b id="score">0</b></span>
+      <span class="stat">Tid <b id="time">0:00</b></span>
+    </div>
+    <div id="progress"><div id="bar"></div></div>
+
+    <div class="qtext" id="qtext">Spørsmål kommer her…</div>
+    <div class="opts" id="opts"></div>
+
+    <div class="footer">
+      <div class="small" id="feedback">Velg ett alternativ.</div>
+      <div class="row" style="margin-left:auto">
+        <button class="btn-muted" id="showFasit">Vis fasit</button>
+        <button class="btn-prim" id="nextBtn" disabled>Neste</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row center" style="justify-content:center;margin-top:10px">
+    <button class="btn-muted" id="restartBtn">Start på nytt</button>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <details>
+      <summary>Hele fasiten (vis/skjul)</summary>
+      <div id="fullFasit" style="margin-top:8px"></div>
+    </details>
+  </div>
+</div>
+
+<!-- Summary modal -->
+<div id="summary">
+  <div class="card sumcard">
+    <h2 class="center" style="margin-top:0">Oppsummering</h2>
+    <div class="row center" style="justify-content:center">
+      <span class="stat">Riktige <b id="sumRight">0</b></span>
+      <span class="stat">Feil <b id="sumWrong">0</b></span>
+      <span class="stat">Poeng <b id="sumScore">0</b></span>
+      <span class="stat">Tid <b id="sumTime">0:00</b></span>
+    </div>
+    <div class="row center" style="justify-content:center;margin:8px 0">
+      <button id="toggleMistakes" class="btn-muted">Vis feilspørsmål ▼</button>
+      <button id="playAgain" class="btn-prim">Spill igjen</button>
+    </div>
+    <div id="mistakes"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- Data: 24 spørsmål (2 per delmål) ---------- */
+var QUESTIONS = [
+  // 1 Måling og vekt
+  {q:"Hva bruker vi målebegeret til på kjøkkenet?", a:["Å veie i gram","Å måle væske i desiliter","Å røre sammen","Å sjekke temperatur"], correct:1, topic:"Måling og vekt"},
+  {q:"Hvor mange gram er det i ett kilo?", a:["10","100","500","1000"], correct:3, topic:"Måling og vekt"},
+  // 2 Hygiene og regler
+  {q:"Hvorfor vaske hendene før matlaging?", a:["Unngå fett på redskap","Hindre spredning av bakterier","Unngå kald mat","Fjerne lukt"], correct:1, topic:"Hygiene"},
+  {q:"Hva gjør du hvis skjea faller på gulvet?", a:["Blåser på den","Skyller raskt","Vasker den før bruk","Bruker den som før"], correct:2, topic:"Hygiene"},
+  // 3 Oppbevaring
+  {q:"Hvor skal kjøttdeig oppbevares?", a:["Kjøkkenskap","Fryser/kjøleskap","Benken","Tett boks utenfor kjøkken"], correct:1, topic:"Oppbevaring"},
+  {q:"Hvorfor skal melk stå kaldt?", a:["Smaker bedre","Hindrer bakterievekst","Blir tykkere","Sparer plass"], correct:1, topic:"Oppbevaring"},
+  // 4 Måltider, mat og sanser
+  {q:"Hvilken sans er viktigst når vi vurderer smak?", a:["Hørsel","Syn","Smak","Lukt"], correct:2, topic:"Sanser"},
+  {q:"Hva er et balansert måltid?", a:["Bare grønnsaker","Alle tre energigivende næringsstoff","Bare frukt","Bare karbohydrater"], correct:1, topic:"Måltider"},
+  // 5 Kostråd/nøkkelråd
+  {q:"Hva anbefaler kostrådene?", a:["Mye sukker","Mer fisk, frukt og grønt","Mer brus","Droppe frokost"], correct:1, topic:"Kostråd"},
+  {q:"Hva betyr nøkkelhullet?", a:["Billig mat","Norsk mat","Sunnere alternativ","Inneholder sukker"], correct:2, topic:"Kostråd"},
+  // 6 Energi
+  {q:"Hva gir kroppen energi?", a:["Vitaminer","Protein, fett og karbohydrat","Vann og fiber","Mineraler"], correct:1, topic:"Energi"},
+  {q:"Hva betyr energibalanse?", a:["Spise og bevege seg i balanse","Alltid spise likt","Lite fett","Sove nok"], correct:0, topic:"Energi"},
+  // 7 Proteiner
+  {q:"Hovedoppgaven til protein?", a:["Rask energi","Bygge og reparere kroppen","Smøre ledd","Frakte oksygen"], correct:1, topic:"Protein"},
+  {q:"Mat med mye protein?", a:["Fisk, egg og kjøtt","Sukker og salt","Smør og olje","Frukt og grønt"], correct:0, topic:"Protein"},
+  // 8 Karbohydrater
+  {q:"Karbohydratenes viktigste oppgave?", a:["Bygge muskler","Gi energi","Frakte fett","Beskytte mot sykdom"], correct:1, topic:"Karbohydrat"},
+  {q:"Hvilke typer karbohydrater finnes?", a:["Enkle og doble","Stivelse, fiber, sukkerarter","Protein og fett","Vitaminer og mineraler"], correct:1, topic:"Karbohydrat"},
+  // 9 Fett
+  {q:"Fettets viktige oppgaver?", a:["Gi smak og energi","Bygge muskler","Rense blod","Lage sukker"], correct:0, topic:"Fett"},
+  {q:"Tre hovedtyper fett:", a:["Metta, enumetta, flerumetta","Hardt, mykt, flytende","Sunt, usunt, nøytral","Kolesterol, protein, karbo"], correct:0, topic:"Fett"},
+  // 10 Vitaminer/antioksidanter
+  {q:"Hvorfor trenger vi vitaminer?", a:["For energi","For at kroppen skal fungere og beskytte seg","For muskler","For å lage sukker"], correct:1, topic:"Vitaminer"},
+  {q:"Hva er antioksidanter?", a:["Beskytter mot skadelige stoffer","En type sukker","En type fett","Et mineral"], correct:0, topic:"Antioksidanter"},
+  // 11 Mineraler og sporstoffer
+  {q:"Forskjell på mineraler og sporstoffer?", a:["Sporstoffer trenger vi lite av","Mineraler er farlige","Sporstoffer gir energi","Mineraler finnes ikke i mat"], correct:0, topic:"Mineraler"},
+  {q:"Hva hjelper opptak av jern?", a:["Jern + C-vitamin","Jern + D-vitamin","Kalsium + fett","Sukker + salt"], correct:0, topic:"Mineraler"},
+  // 12 Vann
+  {q:"Hvorfor er vann viktig?", a:["Smører huden","Frakter næring/avfall i kroppen","Gir energi","Farger blodet"], correct:1, topic:"Vann"},
+  {q:"Tegn på at du drikker nok:", a:["Du er tørst","Mørk urin","Lys urin","Du er varm"], correct:2, topic:"Vann"}
+];
+
+/* ---------- Tilstand ---------- */
+var order = [];        // rekkefølge på spørsmål
+var idx = 0;           // nåværende indeks i order
+var score = 0;
+var startTime = 0, timerId = 0;
+var answered = false;
+var rightCount = 0, wrongCount = 0;
+var mistakes = [];     // {q, options, correct, chosen, topic}
+var shuffled = true;   // trekk rekkefølge tilfeldig
+
+/* ---------- DOM ---------- */
+var qnum = document.getElementById('qnum');
+var qtotal = document.getElementById('qtotal');
+var scoreEl = document.getElementById('score');
+var timeEl = document.getElementById('time');
+var qtext = document.getElementById('qtext');
+var optsWrap = document.getElementById('opts');
+var nextBtn = document.getElementById('nextBtn');
+var restartBtn = document.getElementById('restartBtn');
+var feedback = document.getElementById('feedback');
+var showFasit = document.getElementById('showFasit');
+var fullFasit = document.getElementById('fullFasit');
+var bar = document.getElementById('bar');
+
+var summary = document.getElementById('summary');
+var sumRight = document.getElementById('sumRight');
+var sumWrong = document.getElementById('sumWrong');
+var sumScore = document.getElementById('sumScore');
+var sumTime = document.getElementById('sumTime');
+var toggleMistakes = document.getElementById('toggleMistakes');
+var mistakesDiv = document.getElementById('mistakes');
+var playAgain = document.getElementById('playAgain');
+
+/* ---------- Utils ---------- */
+function fmtTime(ms){
+  var s = Math.floor(ms/1000), m = Math.floor(s/60); s%=60;
+  return m+":"+(s<10?"0"+s:s);
+}
+function shuffle(arr){
+  for(var i=arr.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1)); var t=arr[i]; arr[i]=arr[j]; arr[j]=t;
+  }
+  return arr;
+}
+function buildFullFasit(){
+  var html = '<table><tr><th>#</th><th>Spørsmål</th><th>Riktig svar</th><th>Delmål</th></tr>';
+  for(var i=0;i<QUESTIONS.length;i++){
+    var q=QUESTIONS[i];
+    html += '<tr><td>'+(i+1)+'</td><td>'+q.q+'</td><td>'+q.a[q.correct]+'</td><td>'+q.topic+'</td></tr>';
+  }
+  html += '</table>';
+  fullFasit.innerHTML = html;
+}
+
+/* ---------- Spillflyt ---------- */
+function start(){
+  score = 0; rightCount = 0; wrongCount = 0; mistakes = [];
+  qtotal.textContent = String(QUESTIONS.length);
+  scoreEl.textContent = "0";
+  idx = 0;
+  order = Array.from(QUESTIONS.keys());
+  if(shuffled) shuffle(order);
+  buildFullFasit();
+  startTime = Date.now();
+  clearInterval(timerId);
+  timerId = setInterval(function(){
+    timeEl.textContent = fmtTime(Date.now()-startTime);
+  }, 250);
+  summary.style.display = "none";
+  showQuestion();
+}
+function showQuestion(){
+  var q = QUESTIONS[order[idx]];
+  qnum.textContent = String(idx+1);
+  qtext.textContent = q.q;
+  feedback.textContent = "Velg ett alternativ.";
+  answered = false;
+  nextBtn.disabled = true;
+
+  // progress bar
+  var pct = Math.round((idx / QUESTIONS.length)*100);
+  bar.style.width = pct + "%";
+
+  // bygg alternativer
+  optsWrap.innerHTML = "";
+  for(var i=0;i<q.a.length;i++){
+    var btn = document.createElement('button');
+    btn.className = "opt";
+    btn.setAttribute("data-i", i);
+    btn.innerHTML = '<span class="label">'+String.fromCharCode(65+i)+'</span>'+q.a[i];
+    btn.onclick = onChoose;
+    optsWrap.appendChild(btn);
+  }
+}
+function onChoose(e){
+  if(answered) return;
+  var q = QUESTIONS[order[idx]];
+  var chosen = Number(e.currentTarget.getAttribute('data-i'));
+  answered = true;
+
+  // lås alle
+  var buttons = optsWrap.querySelectorAll('.opt');
+  for(var k=0;k<buttons.length;k++){ buttons[k].disabled = true; }
+
+  // marker resultat
+  if(chosen === q.correct){
+    e.currentTarget.classList.add('correct');
+    feedback.innerHTML = 'Riktig! +' + 10 + ' poeng';
+    score += 10; rightCount++;
+  }else{
+    e.currentTarget.classList.add('wrong');
+    // marker korrekt
+    buttons[q.correct].classList.add('correct');
+    feedback.textContent = 'Feil. Riktig svar: ' + q.a[q.correct];
+    wrongCount++;
+    mistakes.push({q:q.q, options:q.a.slice(), correct:q.correct, chosen:chosen, topic:q.topic});
+  }
+  scoreEl.textContent = String(score);
+  nextBtn.disabled = false;
+}
+function next(){
+  if(idx < order.length-1){
+    idx++;
+    showQuestion();
+  }else{
+    endGame();
+  }
+}
+function endGame(){
+  clearInterval(timerId);
+  // fullføre bar
+  bar.style.width = "100%";
+
+  sumRight.textContent = String(rightCount);
+  sumWrong.textContent = String(wrongCount);
+  sumScore.textContent = String(score);
+  sumTime.textContent = fmtTime(Date.now()-startTime);
+
+  // bygg feil-tabell
+  buildMistakesTable();
+  mistakesDiv.style.display = "none";
+  toggleMistakes.textContent = "Vis feilspørsmål ▼";
+
+  summary.style.display = "flex";
+}
+function buildMistakesTable(){
+  if(!mistakes.length){
+    mistakesDiv.innerHTML = "<p style='color:var(--good);margin:6px 0'>Ingen feil – bra jobba!</p>";
+    return;
+  }
+  var html = "<table><tr><th>#</th><th>Spørsmål</th><th>Riktig</th><th>Ditt svar</th><th>Delmål</th></tr>";
+  for(var i=0;i<mistakes.length;i++){
+    var m = mistakes[i];
+    html += "<tr><td>"+(i+1)+"</td><td>"+m.q+"</td><td>"+m.options[m.correct]+"</td><td>"+(m.chosen>=0?m.options[m.chosen]:"")+"</td><td>"+m.topic+"</td></tr>";
+  }
+  html += "</table>";
+  mistakesDiv.innerHTML = html;
+}
+
+/* ---------- Events ---------- */
+nextBtn.addEventListener('click', next);
+restartBtn.addEventListener('click', start);
+playAgain.addEventListener('click', function(){ summary.style.display="none"; start(); });
+toggleMistakes.addEventListener('click', function(){
+  var show = mistakesDiv.style.display !== "block";
+  mistakesDiv.style.display = show ? "block" : "none";
+  toggleMistakes.textContent = show ? "Skjul feilspørsmål ▲" : "Vis feilspørsmål ▼";
+});
+showFasit.addEventListener('click', function(){
+  var showing = fullFasit.style.display === "block";
+  fullFasit.style.display = showing ? "none" : "block";
+  showFasit.textContent = showing ? "Vis fasit" : "Skjul fasit";
+});
+
+/* ---------- Start ---------- */
+start();
+</script>
+</body>
+</html>
